@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gutenberg Converter</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --bg: #0f0f11;
+      --surface: #18181c;
+      --border: #2a2a32;
+      --accent: #7c6cfa;
+      --accent2: #fa6c9f;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --success: #4ade80;
+      --mono: 'DM Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden
+    }
+
+    header {
+      padding: .75rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-shrink: 0
+    }
+
+    .logo {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px
+    }
+
+    header h1 {
+      font-size: .9rem;
+      font-weight: 700
+    }
+
+    header h1 span {
+      font-size: .68rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: .4rem
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      overflow: hidden
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+      min-height: 0
+    }
+
+    .panel:last-child {
+      border-right: none
+    }
+
+    .panel-header {
+      padding: .5rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0
+    }
+
+    .panel-title {
+      font-size: .6rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted)
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: .6rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--muted)
+    }
+
+    /* INPUT */
+    #input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #c8c8dc;
+      font-family: var(--mono);
+      font-size: .78rem;
+      line-height: 1.75;
+      padding: 1.2rem 1.4rem;
+      resize: none;
+      width: 100%;
+      min-height: 0;
+    }
+
+    #input::placeholder {
+      color: var(--muted)
+    }
+
+    /* OUTPUT */
+    .out-scroll {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0
+    }
+
+    .out-body {
+      padding: 1rem 1.2rem;
+      font-family: var(--mono);
+      font-size: .7rem;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      word-break: break-word
+    }
+
+    .empty-state {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: .6rem;
+      color: var(--muted);
+      padding: 3rem 2rem;
+      text-align: center;
+      height: 100%
+    }
+
+    .empty-state .icon {
+      font-size: 2rem;
+      opacity: .2
+    }
+
+    .empty-state p {
+      font-size: .72rem;
+      line-height: 1.6;
+      max-width: 210px
+    }
+
+    /* syntax colors */
+    .c-comment {
+      color: #35354f
+    }
+
+    .c-tag {
+      color: #7c6cfa
+    }
+
+    .c-str {
+      color: #9a9acc
+    }
+
+    /* TAB SWITCHER */
+    .tab-bar {
+      display: flex;
+      gap: 0;
+      flex-shrink: 0
+    }
+
+    .tab-btn {
+      font-family: var(--sans);
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      padding: .45rem 1rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all .15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text)
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent)
+    }
+
+    /* PREVIEW */
+    .preview-scroll {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+      display: none
+    }
+
+    .preview-body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 2.2rem;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: .95rem;
+      line-height: 1.85;
+      color: #e0e0e8;
+    }
+
+    .preview-body h1 {
+      font-family: var(--sans);
+      font-size: 1.7rem;
+      font-weight: 800;
+      margin: 1.6rem 0 .8rem;
+      color: #fff;
+      line-height: 1.25
+    }
+
+    .preview-body h2 {
+      font-family: var(--sans);
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin: 1.8rem 0 .7rem;
+      color: #fff;
+      line-height: 1.3;
+      padding-bottom: .4rem
+    }
+
+    .preview-body h3 {
+      font-family: var(--sans);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 1.4rem 0 .5rem;
+      color: #f0f0f8;
+      line-height: 1.35
+    }
+
+    .preview-list-wrapper {
+      position: relative;
+    }
+    .list-toggle-btn {
+      position: absolute;
+      left: -2.6rem;
+      top: -0.2rem;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      font-family: var(--sans);
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: all .2s;
+    }
+    .preview-list-wrapper:hover .list-toggle-btn {
+      opacity: 1;
+    }
+    .list-toggle-btn:hover {
+      background: var(--accent);
+      color: #fff;
+      transform: scale(1.05);
+    }
+
+    .preview-body p {
+      margin: 0 0 1.1rem;
+      color: #c8c8d8
+    }
+
+    .preview-body ul {
+      margin: 0 0 1.2rem 1.4rem;
+      padding: 0;
+      color: #c8c8d8
+    }
+
+    .preview-body ul li {
+      margin-bottom: .45rem;
+      line-height: 1.7;
+      position: relative
+    }
+
+    .preview-body ul li::marker {
+      color: var(--accent)
+    }
+
+    .preview-body hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.8rem 0
+    }
+
+    .preview-body strong {
+      color: #fff;
+      font-weight: 700
+    }
+
+    .photo-placeholder {
+      border: 2px dashed var(--accent);
+      border-radius: 10px;
+      padding: 1.2rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.2rem 0;
+      background: rgba(124, 108, 250, .06);
+      transition: background .2s;
+    }
+
+    .photo-placeholder:hover {
+      background: rgba(124, 108, 250, .12)
+    }
+
+    .photo-placeholder .photo-icon {
+      font-size: 1.8rem;
+      flex-shrink: 0;
+      opacity: .7
+    }
+
+    .photo-placeholder .photo-desc {
+      font-family: var(--sans);
+      font-size: .78rem;
+      color: var(--muted);
+      line-height: 1.5;
+      font-style: italic;
+    }
+
+    .photo-placeholder .photo-label {
+      font-family: var(--mono);
+      font-size: .55rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: .2rem;
+      font-style: normal;
+    }
+
+    /* ACTIONS */
+    .actions {
+      padding: .6rem 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: .5rem;
+      flex-shrink: 0;
+      flex-wrap: wrap
+    }
+
+    .btn {
+      font-family: var(--sans);
+      font-size: .72rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: .4rem .9rem;
+      transition: all .12s
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #9b8dff);
+      color: #fff
+    }
+
+    .btn-primary:hover {
+      opacity: .85
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border)
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent)
+    }
+
+    .btn-danger {
+      background: var(--surface);
+      color: #f87171;
+      border: 1px solid var(--border)
+    }
+
+    .btn-danger:hover {
+      border-color: #f87171
+    }
+
+    .stats {
+      font-family: var(--mono);
+      font-size: .6rem;
+      color: var(--muted);
+      padding: .35rem 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 1rem;
+      flex-shrink: 0
+    }
+
+    .sv {
+      color: var(--accent)
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #152015;
+      border: 1px solid var(--success);
+      color: var(--success);
+      font-family: var(--mono);
+      font-size: .7rem;
+      padding: .5rem 1rem;
+      border-radius: 6px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: all .2s;
+      pointer-events: none;
+      z-index: 999
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    ::-webkit-scrollbar {
+      width: 4px
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 2px
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">⚡</div>
+    <h1>Gutenberg Converter <span>Raw Text → WordPress Block Editor</span></h1>
+  </header>
+
+  <div class="workspace">
+
+    <!-- LEFT -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Raw Article</span>
+        <span class="badge" id="lc-badge">0 lines</span>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder="Paste your article here...
+
+Recognized labels (case-insensitive, FR & EN accepted):
+  Titre H1 / pb_blocX_title_H1 :                     → H1 block
+  Titre H2 / pb_blocX_title_H2 :                     → H2 block
+  Sur-titre H2 / pb_blocX_subtitle_H2 :              → H2 block
+  Titre <span> / pb_blocX_title_span :               → H2 block (FAQ title)
+  Question H3 / pb_blocX_questionY_H3 :              → H3 block
+  Answer / Réponse / pb_blocX_answerY_span :         → paragraph(s)
+  Contenu/Content/Intro <span>/pb_blocX_intro_span:  → skipped (label only)
+  CTA sentence / pb_blocX_cta_sentence :             → bold paragraph
+  BLOC 1, BLOC 2…                                    → skipped
+  Idée photo / Photo suggestion / Image suggestion : → preview placeholder only
+  [INSÉRER…]                                         → skipped
+
+Plain text: each non-empty line = 1 paragraph.
+Bulleted Lists: lines starting with -  *  •
+Numbered Lists: lines starting with 1.  2.  3.
+Implicit lists: sentence ending with ':' followed by lines = auto bullet list
+Conseils pratique: automatically bolded."></textarea>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="convert()">⚡ Convert</button>
+        <button class="btn btn-danger" onclick="document.getElementById('input').value=''; updateIn()">✕ Clear</button>
+      </div>
+      <div class="stats">
+        <span>Lines: <span class="sv" id="lc">0</span></span>
+        <span>Characters: <span class="sv" id="cc">0</span></span>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="code" onclick="switchTab('code')">⟨/⟩ Code</button>
+          <button class="tab-btn" data-tab="preview" onclick="switchTab('preview')">👁 Preview</button>
+        </div>
+        <span class="badge" id="blk-badge">0 blocks</span>
+      </div>
+      <!-- CODE VIEW -->
+      <div class="out-scroll" id="code-scroll">
+        <div class="empty-state" id="empty">
+          <div class="icon">📋</div>
+          <p>Paste your article on the left and click <strong>Convert</strong>.</p>
+        </div>
+        <div class="out-body" id="out" style="display:none"></div>
+      </div>
+      <!-- PREVIEW VIEW -->
+      <div class="preview-scroll" id="preview-scroll">
+        <div class="preview-body" id="preview"></div>
+      </div>
+      <div class="actions" id="out-acts" style="display:none">
+        <button class="btn btn-primary" onclick="copyOut()">📋 Copy</button>
+        <button class="btn btn-secondary" onclick="dlOut()">⬇ Download</button>
+        <button class="btn btn-danger" onclick="clearOut()">✕ Clear</button>
+      </div>
+      <div class="stats" id="out-stats" style="display:none">
+        <span>Blocks: <span class="sv" id="blk-n">0</span></span>
+        <span>Characters: <span class="sv" id="chr-n">0</span></span>
+      </div>
+    </div>
+
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let finalHTML = '';
+    let globalBlocks = [];
+    let globalPhotoHints = [];
+
+    /* ── list toggler ── */
+    function toggleList(idx) {
+      if (!globalBlocks[idx]) return;
+      let b = globalBlocks[idx];
+      if (b.includes('<ul')) {
+        b = b.replace('{"className":"wp-block-list"}', '{"ordered":true,"className":"wp-block-list"}');
+        b = b.replace('<ul class="wp-block-list">', '<ol class="wp-block-list">');
+        b = b.replace('</ul>', '</ol>');
+      } else if (b.includes('<ol')) {
+        b = b.replace('{"ordered":true,"className":"wp-block-list"}', '{"className":"wp-block-list"}');
+        b = b.replace('<ol class="wp-block-list">', '<ul class="wp-block-list">');
+        b = b.replace('</ol>', '</ul>');
+      }
+      globalBlocks[idx] = b;
+      reRender();
+    }
+
+    /* ── live input stats ── */
+    const inp = document.getElementById('input');
+    inp.addEventListener('input', updateIn);
+    function updateIn() {
+      const v = inp.value;
+      const lines = v.split('\n').length;
+      document.getElementById('lc').textContent = lines;
+      document.getElementById('lc-badge').textContent = lines + ' lines';
+      document.getElementById('cc').textContent = v.length;
+    }
+
+    /* helpers */
+    const esc = s => s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    /* ══════════════════════════════════════════
+       CONVERT
+    ══════════════════════════════════════════ */
+    function convert() {
+      const raw = inp.value;
+      if (!raw.trim()) return;
+
+      // Split into lines (keep empty lines as paragraph separators)
+      const lines = raw.split('\n');
+      const blocks = [];
+      let i = 0;
+
+      function boldCP(s) {
+        // Bold "Conseil pratique :" prefix
+        return s.replace(/^(Conseil pratique\s*:)/i, '<strong>$1</strong>');
+      }
+
+      function mkP(text) {
+        const t = boldCP(esc(text.trim()));
+        return `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`;
+      }
+
+      function mkH(level, text) {
+        const t = esc(text.trim());
+        if (level === 1) return `<!-- wp:heading {"level":1} -->\n<h1 class="wp-block-heading">${t}</h1>\n<!-- /wp:heading -->`;
+        if (level === 2) return `<!-- wp:heading -->\n<h2 class="wp-block-heading">${t}</h2>\n<!-- /wp:heading -->`;
+        return `<!-- wp:heading {"level":3} -->\n<h3 class="wp-block-heading">${t}</h3>\n<!-- /wp:heading -->`;
+      }
+
+      function mkSep() {
+        return `<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->`;
+      }
+
+      function mkList(items, isOrdered = false) {
+        const tag = isOrdered ? 'ol' : 'ul';
+        const attrs = isOrdered ? `{"ordered":true,"className":"wp-block-list"}` : `{"className":"wp-block-list"}`;
+        const its = items.map(item => {
+          return `<!-- wp:list-item -->\n<li>${esc(item.trim())}</li>\n<!-- /wp:list-item -->`;
+        }).join('\n\n');
+        return `<!-- wp:list ${attrs} -->\n<${tag} class="wp-block-list">${items.length ? '\n' : ''}${its}</${tag}>\n<!-- /wp:list -->`;
+      }
+
+      function boldLabel(text) {
+        // Bold "Word word : rest" at start of list item
+        const m = text.match(/^([^:]{2,50}:\s+)([\s\S]*)$/);
+        if (m) return '<strong>' + esc(m[1]) + '</strong>' + esc(m[2]);
+        return esc(text);
+      }
+
+      /* ── label regexes ── */
+      const RH1 = /^(?:Titre H1|pb_bloc\d+_title_H1)\s*(?:<span>)?\s*:/i;
+      const RH2 = /^(?:Titre H2|Sur-titre H2|pb_bloc\d+_(?:title|subtitle)_H2)\s*(?:<span>)?\s*:/i;
+      const RSPAN = /^(?:Titre\s*<span>|pb_bloc\d+_title_span)\s*:/i;          // FAQ title → H2
+      const RCONTENU = /^(?:Content|Contenu|Intro|<span>|pb_bloc\d+_(?:content|intro)_span)\s*(?:<span>)?\s*:/i;
+      const RCTA = /^(?:CTA sentence|pb_bloc\d+_cta_sentence)\s*(?:<span>)?\s*:/i;
+      const RH3 = /^(?:Question H3|pb_bloc\d+_question\d*_H3)\s*(?:<span>)?\s*:/i;
+      const RANS = /^(?:Answer|R[eé]ponse|pb_bloc\d+_answer\d*_span)\s*(?:<span>)?\s*:/i;
+      const RSKIP = /^\[INSÉRER/i;
+      const RBLOC = /^BLOC\s*\d/i;
+      const RPHOTO = /^\[?(?:Idée photo|Photo suggestion|Image suggestion)\s*(?:<span>)?\s*:/i;
+      const RLIST = /^[-*•]\s+/;
+      const ROLIST = /^\d+\.\s+/;
+      globalPhotoHints = []; // reset for new convert
+      let currentBlocNumber = null;
+
+      /* helper: check if a line is a known label/heading */
+      function isLabel(t) {
+        return RH1.test(t) || RH2.test(t) || RSPAN.test(t) || RCONTENU.test(t) || RCTA.test(t) || RH3.test(t) || RANS.test(t) || RSKIP.test(t) || RBLOC.test(t) || RPHOTO.test(t);
+      }
+
+      /* helper: collect implicit list items (lines after a ":" intro paragraph)
+         These are plain-text lines that don't start with a bullet, heading, or label.
+         We peek ahead to see if they look like a list (multiple short-ish lines). */
+      function collectImplicitList(startIdx) {
+        const items = [];
+        let j = startIdx;
+        // skip blank lines right after the intro
+        while (j < lines.length && !lines[j].trim()) j++;
+        // collect consecutive non-empty, non-label, non-bullet lines
+        while (j < lines.length) {
+          const t = lines[j].trim();
+          if (!t) break; // blank line = end of implicit list
+          if (isLabel(t)) break;
+          if (RLIST.test(t)) break; // switch to explicit list mode
+          // If the line is a full sentence ending with a period and is long,
+          // it's probably a regular paragraph, not a list item
+          // Heuristic: list items are usually < 120 chars and don't end with period-space combos
+          items.push(t);
+          j++;
+        }
+        return { items, nextIdx: j };
+      }
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        /* skip blank lines (they're just separators between paragraphs) */
+        if (!trimmed) { i++; continue; }
+
+        /* ── BLOC / Separator ── */
+        if (RBLOC.test(trimmed)) {
+          const blocMatch = trimmed.match(/^BLOC\s*(\d+)/i);
+          if (blocMatch) currentBlocNumber = blocMatch[1];
+          if (blocks.length > 0) blocks.push(mkSep());
+          i++; continue;
+        }
+
+        /* ── SKIP labels ── */
+        if (RSKIP.test(trimmed)) { i++; continue; }
+
+        /* ── Photo idea: skip in code, save for preview ── */
+        if (RPHOTO.test(trimmed)) {
+          let desc = trimmed.replace(/^\[?(?:Idée photo|Photo suggestion|Image suggestion)\s*(?:<span>)?\s*:\s*/i, '').trim();
+          desc = desc.replace(/\]$/, '').trim();
+          if (desc) globalPhotoHints.push({ position: blocks.length, desc, sourceBloc: currentBlocNumber });
+          i++; continue;
+        }
+
+        /* ── H1 ── */
+        if (RH1.test(trimmed)) {
+          const title = trimmed.replace(/^(?:Titre H1|pb_bloc\d+_title_H1)\s*(?:<span>)?\s*:\s*/i, '');
+          blocks.push(mkH(1, title));
+          i++; continue;
+        }
+
+        /* ── H2 ── */
+        if (RH2.test(trimmed)) {
+          const title = trimmed.replace(/^(?:Titre H2|Sur-titre H2|pb_bloc\d+_(?:title|subtitle)_H2)\s*(?:<span>)?\s*:\s*/i, '');
+          if (title) blocks.push(mkH(2, title));
+          i++; continue;
+        }
+
+        /* ── FAQ H2 (Titre <span>) ── */
+        if (RSPAN.test(trimmed)) {
+          const title = trimmed.replace(/^(?:Titre\s*<span>|pb_bloc\d+_title_span)\s*:\s*/i, '');
+          if (title) blocks.push(mkH(2, title));
+          i++; continue;
+        }
+
+        /* ── Contenu/Content/Intro <span> : text on same line → first paragraph ── */
+        if (RCONTENU.test(trimmed)) {
+          const rest = trimmed.replace(/^(?:Content|Contenu|Intro|<span>|pb_bloc\d+_(?:content|intro)_span)\s*(?:<span>)?\s*:\s*/i, '').trim();
+          if (rest) blocks.push(mkP(rest));
+          i++; continue;
+        }
+
+        /* ── CTA ── */
+        if (RCTA.test(trimmed)) {
+          const firstLine = trimmed.replace(/^(?:CTA sentence|pb_bloc\d+_cta_sentence)\s*(?:<span>)?\s*:\s*/i, '').trim();
+          if (firstLine) blocks.push(`<!-- wp:paragraph -->\n<p><strong>${esc(firstLine)}</strong></p>\n<!-- /wp:paragraph -->`);
+          i++;
+          let foundContent = !!firstLine;
+          while (i < lines.length) {
+            const nl = lines[i].trim();
+            if (!nl) {
+              // Only end the CTA collection block once we have actually grabbed text. 
+              // This lets us skip blank lines immediately following the label.
+              if (foundContent) { i++; break; }
+              else { i++; continue; }
+            }
+            if (isLabel(nl)) break;
+            if (RLIST.test(nl) || ROLIST.test(nl)) break;
+            blocks.push(`<!-- wp:paragraph -->\n<p><strong>${esc(nl)}</strong></p>\n<!-- /wp:paragraph -->`);
+            foundContent = true;
+            i++;
+          }
+          continue;
+        }
+
+        /* ── H3 question ── */
+        if (RH3.test(trimmed)) {
+          const q = trimmed.replace(/^(?:Question H3|pb_bloc\d+_question\d*_H3)\s*(?:<span>)?\s*:\s*/i, '');
+          blocks.push(mkH(3, q));
+          i++; continue;
+        }
+
+        /* ── Answer / Réponse : collect until next blank line or label ── */
+        if (RANS.test(trimmed)) {
+          const firstLine = trimmed.replace(/^(?:Answer|R[eé]ponse|pb_bloc\d+_answer\d*_span)\s*(?:<span>)?\s*:\s*/i, '').trim();
+          if (firstLine) blocks.push(mkP(firstLine));
+          i++;
+          let foundContent = !!firstLine;
+          while (i < lines.length) {
+            const nl = lines[i].trim();
+            if (!nl) {
+              if (foundContent) { i++; break; }
+              else { i++; continue; }
+            }
+            if (isLabel(nl)) break;
+            if (RLIST.test(nl) || ROLIST.test(nl)) break;
+            blocks.push(mkP(nl));
+            foundContent = true;
+            i++;
+          }
+          continue;
+        }
+
+        /* ── Explicit list block: lines starting with - * • OR 1. 2. ── */
+        if (RLIST.test(trimmed) || ROLIST.test(trimmed)) {
+          const isOL = ROLIST.test(trimmed);
+          const regex = isOL ? ROLIST : RLIST;
+          const items = [];
+          while (i < lines.length) {
+            const nl = lines[i].trim();
+            if (regex.test(nl)) {
+              items.push(nl.replace(isOL ? /^\d+\.\s+/ : /^[-*•]\s+/, ''));
+              i++;
+            } else if (!nl) {
+              i++;
+              // peek: if next line is also a list item, keep going
+              if (i < lines.length && regex.test(lines[i].trim())) continue;
+              break;
+            } else {
+              break;
+            }
+          }
+          if (items.length) blocks.push(mkList(items, isOL));
+          continue;
+        }
+
+        /* ── Paragraph ending with ":" → intro + implicit list ── */
+        if (trimmed.endsWith(':')) {
+          // Look ahead: skip blank lines, then check if the next lines form a list
+          let peekIdx = i + 1;
+          while (peekIdx < lines.length && !lines[peekIdx].trim()) peekIdx++;
+
+          // Count consecutive lines that look like list items.
+          // List items after a colon are sentence fragments — they do NOT end
+          // with sentence-ending punctuation (. ! ?) or with ":" (which would
+          // be a new list intro). Lines ending with those break the list.
+          let listCandidateCount = 0;
+          let checkIdx = peekIdx;
+          while (checkIdx < lines.length) {
+            const ct = lines[checkIdx].trim();
+            if (!ct || isLabel(ct) || ROLIST.test(ct)) break;
+            if (RLIST.test(ct)) { listCandidateCount++; checkIdx++; continue; }
+            // Line ending with . ! ? is a full sentence → not a list item
+            // Line ending with : is a new list intro → not a list item
+            if (/[.!?:]$/.test(ct)) break;
+            listCandidateCount++;
+            checkIdx++;
+          }
+
+          // If there are 1+ candidate lines, treat them as a list
+          if (listCandidateCount >= 1) {
+            // Output the intro line as a bold paragraph (list title)
+            blocks.push(`<!-- wp:paragraph -->\n<p><strong>${esc(trimmed)}</strong></p>\n<!-- /wp:paragraph -->`);
+            i = peekIdx; // skip to after blank lines
+            const items = [];
+            while (i < lines.length) {
+              const nl = lines[i].trim();
+              if (!nl) break;
+              if (isLabel(nl) || ROLIST.test(nl)) break;
+              // Line ending with . ! ? → full sentence → end of list
+              // Line ending with : → new list intro → end of list
+              if (!RLIST.test(nl) && /[.!?:]$/.test(nl)) break;
+              // Strip bullet prefix if present
+              if (RLIST.test(nl)) {
+                items.push(nl.replace(/^[-*•]\s+/, ''));
+              } else {
+                items.push(nl);
+              }
+              i++;
+            }
+            if (items.length) blocks.push(mkList(items));
+            continue;
+          }
+
+          // No list items found → this is a bold label/sub-title
+          blocks.push(`<!-- wp:paragraph -->\n<p><strong>${esc(trimmed)}</strong></p>\n<!-- /wp:paragraph -->`);
+          i++; continue;
+        }
+
+        /* ── Regular paragraph: this single line = one <p> ── */
+        blocks.push(mkP(trimmed));
+        i++;
+      }
+
+      globalBlocks = blocks;
+      reRender();
+    }
+
+    /* ══════════════════════════════════════════
+       RENDER OUTPUTS
+    ══════════════════════════════════════════ */
+    function reRender() {
+      finalHTML = globalBlocks.filter(Boolean).join('\n\n');
+
+      /* render code view */
+      const outEl = document.getElementById('out');
+      outEl.innerHTML = hilite(finalHTML);
+      outEl.style.display = 'block';
+      document.getElementById('empty').style.display = 'none';
+      document.getElementById('out-acts').style.display = 'flex';
+      document.getElementById('out-stats').style.display = 'flex';
+      document.getElementById('blk-badge').textContent = globalBlocks.length + ' blocks';
+      document.getElementById('blk-n').textContent = globalBlocks.length;
+      document.getElementById('chr-n').textContent = finalHTML.length;
+
+      /* render preview: strip WP comments, inject photo placeholders */
+      const cleanBlocks = globalBlocks.map(b => b.replace(/<!-- \/?wp:[^>]+-->/g, '').trim());
+      const previewParts = [];
+      let pIdx = 0;
+      for (let b = 0; b <= cleanBlocks.length; b++) {
+        while (pIdx < globalPhotoHints.length && globalPhotoHints[pIdx].position === b) {
+          const hint = globalPhotoHints[pIdx];
+          const labelSuffix = hint.sourceBloc ? ` - BLOC ${hint.sourceBloc}` : '';
+          previewParts.push(
+            '<div class="photo-placeholder">' +
+            '<div class="photo-icon">📷</div>' +
+            '<div><div class="photo-label">Image suggestion' + labelSuffix + '</div>' +
+            '<div class="photo-desc">' + esc(hint.desc) + '</div></div>' +
+            '</div>'
+          );
+          pIdx++;
+        }
+        if (b < cleanBlocks.length) {
+          let clean = cleanBlocks[b];
+          if (clean.startsWith('<ul') || clean.startsWith('<ol')) {
+            const isUL = clean.startsWith('<ul');
+            const icon = isUL ? '1.' : '•';
+            const title = isUL ? 'Switch to Numbered List' : 'Switch to Bullet List';
+            clean = `<div class="preview-list-wrapper">
+                       <button class="list-toggle-btn" onclick="toggleList(${b})" title="${title}">${icon}</button>
+                       ${clean}
+                     </div>`;
+          }
+          previewParts.push(clean);
+        }
+      }
+      document.getElementById('preview').innerHTML = previewParts.join('\n');
+    }
+
+    /* ── syntax highlight ── */
+    function hilite(code) {
+      const e = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return e
+        .replace(/(<!-- wp:[^>]+-->)/g, '<span class="c-comment">$1</span>')
+        .replace(/(&lt;\/?(?:h[1-3]|p|ul|ol|li|hr)[^&]*?&gt;)/gi, '<span class="c-tag">$1</span>');
+    }
+
+    /* ── actions ── */
+    function copyOut() {
+      if (!finalHTML) return;
+      navigator.clipboard.writeText(finalHTML).then(() => toast('✓ Copied to clipboard!'));
+    }
+    function dlOut() {
+      if (!finalHTML) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([finalHTML], { type: 'text/html' }));
+      a.download = 'article-gutenberg.html';
+      a.click();
+    }
+    function clearOut() {
+      finalHTML = '';
+      document.getElementById('out').style.display = 'none';
+      document.getElementById('out').innerHTML = '';
+      document.getElementById('preview').innerHTML = '';
+      document.getElementById('empty').style.display = 'flex';
+      document.getElementById('out-acts').style.display = 'none';
+      document.getElementById('out-stats').style.display = 'none';
+      document.getElementById('blk-badge').textContent = '0 blocks';
+      switchTab('code');
+    }
+
+    /* ── tab switcher ── */
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      const codeScroll = document.getElementById('code-scroll');
+      const previewScroll = document.getElementById('preview-scroll');
+      if (tab === 'preview') {
+        codeScroll.style.display = 'none';
+        previewScroll.style.display = 'block';
+      } else {
+        codeScroll.style.display = '';
+        previewScroll.style.display = 'none';
+      }
+    }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+  </script>
+</body>
+
+</html>
