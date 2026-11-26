@@ -472,6 +472,97 @@
       background: var(--border);
       border-radius: 2px
     }
+
+    /* touch screens have no hover: always show the list toggle */
+    @media (hover: none) {
+      .list-toggle-btn {
+        opacity: 1
+      }
+    }
+
+    /* MOBILE: stack the panels and let the page scroll */
+    @media (max-width: 768px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto
+      }
+
+      header {
+        padding: .7rem 1rem
+      }
+
+      header h1 span {
+        display: block;
+        margin-left: 0;
+        margin-top: .1rem
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        overflow: visible
+      }
+
+      .panel {
+        border-right: none;
+        border-bottom: 1px solid var(--border)
+      }
+
+      .panel:first-child {
+        height: 60vh;
+        height: 60dvh
+      }
+
+      .panel:last-child {
+        height: 85vh;
+        height: 85dvh;
+        border-bottom: none
+      }
+
+      #input {
+        font-size: 16px; /* stops iOS from zooming in on focus */
+        padding: 1rem
+      }
+
+      .out-body {
+        padding: 1rem
+      }
+
+      .preview-body {
+        padding: 1.2rem 1rem
+      }
+
+      .preview-body h1 {
+        font-size: 1.4rem
+      }
+
+      .preview-body h2 {
+        font-size: 1.15rem
+      }
+
+      /* the toggle sat in the left margin, which is off-screen on phones */
+      .preview-list-wrapper {
+        padding-right: 2.2rem
+      }
+
+      .list-toggle-btn {
+        left: auto;
+        right: 0;
+        top: 0
+      }
+
+      .btn {
+        font-size: .8rem;
+        padding: .6rem 1rem
+      }
+
+      .toast {
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+        text-align: center
+      }
+    }
   </style>
 </head>
 
@@ -876,6 +967,11 @@ Conseils pratique: automatically bolded."></textarea>
 
       globalBlocks = blocks;
       reRender();
+
+      // On phones the output is below the input, so bring it into view
+      if (window.matchMedia('(max-width: 768px)').matches) {
+        document.querySelector('.panel:last-child').scrollIntoView({ behavior: 'smooth' });
+      }
     }
 
     /* ══════════════════════════════════════════
