@@ -1,0 +1,3 @@
+# The site is deployed as a Git clone; keep repo internals off the web.
+RedirectMatch 404 /\.git
+RedirectMatch 404 /\.hostinger
